@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Taco Bell Mood Quest</title>
+<style>
+  :root {
+    --bg: #0b0b10;
+    --card: rgba(255,255,255,.06);
+    --card2: rgba(255,255,255,.04);
+    --line: rgba(255,255,255,.12);
+    --text: #f3f4f6;
+    --muted: rgba(243,244,246,.72);
+    --good: #86efac;
+    --warn: #fbbf24;
+    --bad: #fb7185;
+  }
+  *{box-sizing:border-box}
+  body {
+    margin:0; color:var(--text); background:
+      radial-gradient(1100px 700px at 20% 10%, rgba(168,85,247,.18), transparent 60%),
+      radial-gradient(900px 600px at 80% 0%, rgba(236,72,153,.12), transparent 55%),
+      radial-gradient(800px 520px at 75% 85%, rgba(34,197,94,.10), transparent 55%),
+      var(--bg);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:16px 16px 40px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h1{margin:10px 0 2px;font-size:1.25rem;letter-spacing:.2px}
+  .sub{color:var(--muted);margin:0 0 12px;font-size:.95rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;backdrop-filter: blur(10px)}
+  .card.soft{background:var(--card2)}
+  .grid{display:grid;gap:12px;grid-template-columns:1fr}
+  @media(min-width:900px){.grid{grid-template-columns:1.2fr .8fr}}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button {
+    padding:10px 12px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(255,255,255,.08);color:var(--text);cursor:pointer;
+    transition:transform .08s ease, background .15s ease;
+  }
+  button:hover{background:rgba(255,255,255,.12)}
+  button:active{transform:translateY(1px) scale(.99)}
+  button.primary{background:rgba(168,85,247,.22);border-color:rgba(168,85,247,.45)}
+  button.primary:hover{background:rgba(168,85,247,.28)}
+  button.ghost{background:transparent}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip {
+    display:inline-flex;align-items:center;gap:8px;
+    padding:8px 10px;border-radius:999px;border:1px solid var(--line);
+    background:rgba(0,0,0,.18);
+    user-select:none;
+    transition:transform .08s ease, background .15s ease;
+  }
+  .chip:hover{background:rgba(255,255,255,.08)}
+  .chip input{width:16px;height:16px}
+  label{color:var(--muted);font-size:.92rem}
+  input[type="search"] {
+    width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(0,0,0,.22);color:var(--text);outline:none;
+  }
+  .results{display:grid;gap:10px}
+  .item {
+    border:1px solid var(--line); border-radius:16px; padding:12px;
+    background:rgba(0,0,0,.22);
+    position:relative; overflow:hidden;
+  }
+  .item::before {
+    content:""; position:absolute; inset:-2px; opacity:.0;
+    background: radial-gradient(500px 240px at 20% 0%, rgba(168,85,247,.25), transparent 60%),
+                radial-gradient(420px 220px at 90% 30%, rgba(236,72,153,.18), transparent 62%);
+    transition:opacity .2s ease;
+    pointer-events:none;
+  }
+  .item:hover::before{opacity:1}
+  .item h3{margin:0;font-size:1.05rem;position:relative}
+  .score{float:right;color:var(--good);font-weight:700;position:relative}
+  .meta{color:var(--muted);font-size:.9rem;position:relative}
+  .why{margin-top:8px;color:rgba(243,244,246,.78);font-size:.92rem;position:relative}
+  .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;position:relative}
+  .pill{font-size:.78rem;padding:4px 8px;border-radius:999px;border:1px solid var(--line);color:#cfd2dc;background:rgba(255,255,255,.04)}
+  .tiny{font-size:.85rem;color:var(--muted)}
+  .divider{height:1px;background:var(--line);margin:10px 0}
+  .shake{animation:shake .35s ease}
+  @keyframes shake{0%{transform:translateX(0)}25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}100%{transform:translateX(0)}}
+  canvas#confetti{position:fixed; inset:0; pointer-events:none; display:none}
+  .modal-backdrop {
+    position:fixed; inset:0; background:rgba(0,0,0,.55);
+    display:none; align-items:center; justify-content:center; padding:16px;
+  }
+  .modal {
+    width:min(720px, 100%); border-radius:18px; border:1px solid var(--line);
+    background:rgba(10,10,20,.92); backdrop-filter: blur(10px);
+    padding:14px;
+  }
+  .qtitle{font-weight:700;margin:0 0 4px}
+  .qsub{margin:0 0 10px;color:var(--muted);font-size:.92rem}
+  .answers{display:grid;gap:10px;grid-template-columns:1fr}
+  @media(min-width:720px){.answers{grid-template-columns:1fr 1fr}}
+  .answer {
+    text-align:left; padding:12px; border-radius:14px;
+    border:1px solid var(--line); background:rgba(255,255,255,.06);
+  }
+  .answer strong{display:block}
+  .answer span{display:block;color:var(--muted);font-size:.88rem;margin-top:3px}
+
+  /* 🐕 Bubbly Assistant Chihuahua */
+  #dog {
+    position: fixed;
+    bottom: 14px;
+    right: 14px;
+    width: 96px;
+    height: 96px;
+    pointer-events: auto;
+    filter: drop-shadow(0 10px 18px rgba(0,0,0,.45));
+    transform-origin: 60% 80%;
+    animation: dog-float 3.2s ease-in-out infinite;
+    z-index: 50;
+  }
+  @keyframes dog-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-7px) } }
+
+  #dog .hitbox { position:absolute; inset:0; border-radius: 18px; background: transparent; }
+  #dog svg { width:100%; height:100%; }
+
+  /* Idle: blink + ear twitch */
+  .dog-blink { transform-origin: center; animation: dog-blink 6.2s infinite; }
+  @keyframes dog-blink { 0%, 47%, 49%, 100% { transform: scaleY(1)} 48% { transform: scaleY(.12)} }
+
+  .dog-ear { transform-origin: 20% 25%; animation: dog-ear 4.6s ease-in-out infinite; }
+  @keyframes dog-ear { 0%, 100% { transform: rotate(0deg)} 55% { transform: rotate(-6deg)} 62% { transform: rotate(2deg)} }
+
+  /* Reactions */
+  .dog-wiggle { animation: dog-wiggle .42s ease; }
+  @keyframes dog-wiggle {
+    0%{transform: translateY(0) rotate(0deg)}
+    20%{transform: translateY(-1px) rotate(-10deg)}
+    45%{transform: translateY(-2px) rotate(8deg)}
+    70%{transform: translateY(-1px) rotate(-6deg)}
+    100%{transform: translateY(0) rotate(0deg)}
+  }
+
+  .dog-bounce { animation: dog-bounce .55s cubic-bezier(.2,.9,.2,1.2); }
+  @keyframes dog-bounce {
+    0% { transform: translateY(0) scale(1) }
+    40% { transform: translateY(-10px) scale(1.05) }
+    70% { transform: translateY(0) scale(.98) }
+    100% { transform: translateY(0) scale(1) }
+  }
+
+  #speech {
+    position: fixed;
+    right: 120px;
+    bottom: 34px;
+    max-width: 260px;
+    background: rgba(0,0,0,.72);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-size: .9rem;
+    line-height: 1.15rem;
+    opacity: 0;
+    transform: translateY(8px) scale(.98);
+    transition: .22s ease;
+    z-index: 49;
+    backdrop-filter: blur(10px);
+  }
+  #speech::after{
+    content:"";
+    position:absolute;
+    right:-8px;
+    bottom:16px;
+    width:14px;height:14px;
+    background: rgba(0,0,0,.72);
+    border-right:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    transform: rotate(-45deg);
+  }
+  #speech.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .sparkle {
+    position: fixed;
+    width: 10px; height: 10px;
+    border-radius: 999px;
+    pointer-events:none;
+    opacity: 0;
+    z-index: 48;
+    animation: sparkle 650ms ease forwards;
+  }
+  @keyframes sparkle {
+    0% { transform: translate(0,0) scale(.6); opacity: 0; }
+    20% { opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(1.25); opacity: 0; }
+  }
+
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>🌮 Taco Bell Mood Quest</h1>
+      <div class="sub">Pick multiple moods (C) or take a silly quiz (D). Get ranked menu picks + the “why.”</div>
+    </div>
+    <div class="row">
+      <button class="primary" id="quizBtn">🎲 Take the Mood Quiz</button>
+      <button class="ghost" id="surpriseBtn">✨ Surprise Me</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <div>
+        <div style="font-weight:700;">Choose your mood blend</div>
+        <div class="tiny">Tip: pick 2–4 moods for best results.</div>
+      </div>
+      <div class="row">
+        <button id="clearBtn" class="ghost">Clear</button>
+        <button id="recommendBtn" class="primary">Recommend</button>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="chips" id="moodChips"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card soft">
+      <div style="font-weight:700;">Preferences (optional)</div>
+      <div class="tiny">These boost items; “avoid” can either filter or just penalize.</div>
+      <div style="height:10px"></div>
+      <div class="chips" id="prefChips"></div>
+      <div style="height:10px"></div>
+      <label class="row" style="gap:8px;margin:0;">
+        <input id="strictAvoid" type="checkbox" />
+        <span>Strict avoid mode (filter items that hit an “avoid”)</span>
+      </label>
+      <div style="height:10px"></div>
+      <label for="search">Search (optional)</label>
+      <input id="search" type="search" placeholder="e.g., burrito, taco, chicken, cinnamon…" />
+      <div style="height:10px"></div>
+      <div class="tiny">Built from your spreadsheet moods: <span id="moodCount"></span> moods • <span id="itemCount"></span> items</div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div style="font-weight:800;">Results</div>
+        <div class="tiny" id="meta"></div>
+      </div>
+      <div class="divider"></div>
+      <div class="results" id="results"></div>
+      <div class="tiny" id="footer"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <div class="row" style="justify-content:space-between;">
+      <div>
+        <div class="qtitle" id="qTitle"></div>
+        <div class="qsub" id="qSub"></div>
+      </div>
+      <button class="ghost" id="closeModal">✕</button>
+    </div>
+    <div class="answers" id="answers"></div>
+    <div class="divider"></div>
+    <div class="row" style="justify-content:space-between;">
+      <div class="tiny" id="progress"></div>
+      <div class="row">
+        <button class="ghost" id="backBtn">Back</button>
+        <button class="primary" id="nextBtn">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const MOODS = ["Crunchy", "Soft", "Cheesy", "Beefy", "Chickenie", "Beanie", "Healthy", "Sidesie", "Sweety", "Veggie"];
+const ITEMS = [{"name": "3 Cheese Chicken Flatbread Melt", "moods": ["Cheesy", "Chickenie", "Soft"], "tags": ["chicken", "dairy_likely"]}, {"name": "Avocado Ranch Chicken Stacker", "moods": ["Chickenie", "Soft"], "tags": ["chicken"]}, {"name": "Bean Burrito", "moods": ["Beanie", "Soft", "Veggie"], "tags": ["beans", "burrito", "meatless"]}, {"name": "Beef Burrito", "moods": ["Soft"], "tags": ["beef", "burrito"]}, {"name": "Beef Burrito Supreme", "moods": ["Beefy"], "tags": ["beef", "burrito"]}, {"name": "Beef Chalupa Supreme", "moods": ["Beefy", "Crunchy"], "tags": ["beef"]}, {"name": "Beef Cheesy Gordita Crunch", "moods": ["Beefy", "Cheesy", "Crunchy"], "tags": ["beef", "dairy_likely"]}, {"name": "Beef Crunchy Taco", "moods": ["Beefy", "Crunchy"], "tags": ["beef", "taco"]}, {"name": "Beef Crunchy Taco Supreme", "moods": ["Beefy", "Crunchy"], "tags": ["beef", "taco"]}, {"name": "Beef Nachos Belgrande", "moods": ["Crunchy"], "tags": ["beef", "dairy_likely"]}, {"name": "Beef Quesadilla", "moods": ["Beefy"], "tags": ["beef", "dairy_likely"]}, {"name": "Beef Soft Taco", "moods": ["Beefy", "Soft"], "tags": ["beef", "taco"]}, {"name": "Beef Soft Taco Supreme", "moods": ["Beefy", "Soft"], "tags": ["beef", "taco"]}, {"name": "Beefy 5 Layer Burrito", "moods": ["Beefy"], "tags": ["beef", "burrito"]}, {"name": "Beefy 5-Layer Burrito", "moods": ["Soft"], "tags": ["beef", "burrito"]}, {"name": "Beefy Melt Burrito", "moods": ["Cheesy"], "tags": ["beef", "burrito"]}, {"name": "Beefy Potato Loaded Griller", "moods": ["Beefy", "Soft"], "tags": ["beef", "potato"]}, {"name": "Black Bean Chalupa Supreme", "moods": ["Veggie"], "tags": ["black_beans", "meatless"]}, {"name": "Black Bean Chulupa Supreme", "moods": ["Beanie", "Crunchy"], "tags": ["black_beans", "meatless"]}, {"name": "Black Bean Crunch Wrap", "moods": ["Veggie"], "tags": ["black_beans", "meatless"]}, {"name": "Black Bean Crunchwrap Supreme", "moods": ["Beanie"], "tags": ["black_beans", "meatless"]}, {"name": "Black Bean Grilled Cheese Burrito", "moods": ["Beanie", "Cheesy", "Soft"], "tags": ["black_beans", "burrito", "dairy_likely", "meatless"]}, {"name": "Black Bean Quesarito", "moods": ["Beanie"], "tags": ["black_beans", "meatless"]}, {"name": "Black beans", "moods": ["Beanie", "Sidesie"], "tags": ["black_beans", "meatless"]}, {"name": "Black Beans", "moods": ["Veggie"], "tags": ["black_beans", "meatless"]}, {"name": "Black beans and rice", "moods": ["Beanie", "Sidesie"], "tags": ["black_beans", "meatless"]}, {"name": "Black Beans and Rice", "moods": ["Veggie"], "tags": ["black_beans", "meatless"]}, {"name": "Black Vean Grilled Cheese Burrito", "moods": ["Veggie"], "tags": ["burrito", "dairy_likely"]}, {"name": "Cantina Chicken Bowl", "moods": ["Chickenie", "Soft"], "tags": ["bowl", "chicken"]}, {"name": "Cantina Chicken Burrito", "moods": ["Chickenie", "Soft"], "tags": ["burrito", "chicken"]}, {"name": "Cantina Chicken Crispy Taco", "moods": ["Chickenie", "Crunchy"], "tags": ["chicken", "taco"]}, {"name": "Cantina Chicken Quesadilla", "moods": ["Cheesy"], "tags": ["chicken", "dairy_likely"]}, {"name": "Cantina Chicken Soft Taco", "moods": ["Chickenie", "Soft"], "tags": ["chicken", "taco"]}, {"name": "Cantina Steak Bowl", "moods": ["Beefy"], "tags": ["bowl", "steak"]}, {"name": "Chalupa", "moods": ["Cheesy"], "tags": []}, {"name": "Chalupa Supreme", "moods": ["Cheesy"], "tags": []}, {"name": "Cheese Quesadilla", "moods": ["Cheesy", "Veggie"], "tags": ["dairy_likely"]}, {"name": "Cheesy Bean and Rice Burrito", "moods": ["Beanie", "Cheesy", "Soft", "Veggie"], "tags": ["beans", "burrito", "dairy_likely", "meatless"]}, {"name": "Cheesy Double Beef Burrito", "moods": ["Beefy", "Cheesy", "Soft"], "tags": ["beef", "burrito", "dairy_likely"]}, {"name": "Cheesy Fiesta Potatoes", "moods": ["Cheesy", "Sidesie", "Veggie"], "tags": ["dairy_likely", "potato", "side"]}, {"name": "Cheesy Gordita Crunch", "moods": ["Cheesy"], "tags": ["dairy_likely"]}, {"name": "Cheesy Roll Up", "moods": ["Cheesy", "Soft", "Veggie"], "tags": ["dairy_likely"]}, {"name": "Chicken Burrito", "moods": ["Chickenie", "Soft"], "tags": ["burrito", "chicken"]}, {"name": "Chicken Chalupa", "moods": ["Chickenie"], "tags": ["chicken"]}, {"name": "Chicken Chipotle Melt", "moods": ["Cheesy", "Chickenie"], "tags": ["chicken"]}, {"name": "Chicken Nachos Belgrande", "moods": ["Crunchy"], "tags": ["chicken", "dairy_likely"]}, {"name": "Chicken Power Bowl", "moods": ["Healthy"], "tags": ["bowl", "chicken"]}, {"name": "Chicken Quesadilla", "moods": ["Cheesy", "Chickenie"], "tags": ["chicken", "dairy_likely"]}, {"name": "Chicken Quesarito", "moods": ["Chickenie"], "tags": ["chicken"]}, {"name": "Chicken Soft Taco", "moods": ["Chickenie"], "tags": ["chicken", "taco"]}, {"name": "Chicken Soft Taco Supreme", "moods": ["Chickenie"], "tags": ["chicken", "taco"]}, {"name": "Chili Cheese Burrito", "moods": ["Soft"], "tags": ["burrito", "dairy_likely"]}, {"name": "Chips and Guacamole", "moods": ["Sidesie"], "tags": ["side"]}, {"name": "Chips and Nacho Cheese", "moods": ["Sidesie"], "tags": ["dairy_likely", "side"]}, {"name": "Chips and Nacho Cheese Sauce", "moods": ["Veggie"], "tags": ["dairy_likely", "side"]}, {"name": "Cinnabon Delights", "moods": ["Sweety"], "tags": ["sweet"]}, {"name": "Cinnamon Twists", "moods": ["Sweety"], "tags": ["sweet"]}, {"name": "Creamy Chipotle Crispy Chicken Burrito", "moods": ["Chickenie", "Soft"], "tags": ["burrito", "chicken"]}, {"name": "Creamy Chipotle Crispy Chicken Soft Taco", "moods": ["Soft"], "tags": ["chicken", "taco"]}, {"name": "Crispy Chicken Nuggets", "moods": ["Chickenie", "Crunchy"], "tags": ["chicken"]}, {"name": "Crunchwrap Supreme", "moods": ["Beefy", "Crunchy"], "tags": []}, {"name": "Doritos Beef Cheesy Gordita Crunch", "moods": ["Beefy", "Cheesy", "Crunchy"], "tags": ["beef", "dairy_likely"]}, {"name": "Grilled Cheese Burrito", "moods": ["Beefy", "Cheesy", "Soft"], "tags": ["burrito", "dairy_likely"]}, {"name": "Mexican Pizza", "moods": ["Cheesy", "Crunchy"], "tags": []}, {"name": "Mini Taco Salad", "moods": ["Crunchy"], "tags": ["taco"]}, {"name": "Nacho Cheese Doritos Locos Tacos", "moods": ["Beefy", "Crunchy"], "tags": ["dairy_likely", "taco"]}, {"name": "Nacho Cheese Doritos Locos Tacos Supreme", "moods": ["Beefy", "Crunchy"], "tags": ["dairy_likely", "taco"]}, {"name": "Nacho Fries", "moods": ["Crunchy", "Sidesie", "Veggie"], "tags": ["dairy_likely"]}, {"name": "Nachos", "moods": ["Crunchy"], "tags": ["dairy_likely"]}, {"name": "Pintos n Cheese", "moods": ["Sidesie", "Veggie"], "tags": ["dairy_likely", "side"]}, {"name": "Salted Caramel Churros", "moods": ["Sweety"], "tags": ["sweet"]}, {"name": "Spicy Potato Soft Taco", "moods": ["Soft", "Veggie"], "tags": ["potato", "taco"]}, {"name": "Steak Burrito", "moods": ["Beefy", "Soft"], "tags": ["burrito", "steak"]}, {"name": "Steak Garlic Nacho Fries", "moods": ["Beefy", "Crunchy"], "tags": ["dairy_likely", "steak"]}, {"name": "Steak Nachos Belgrande", "moods": ["Crunchy"], "tags": ["dairy_likely", "steak"]}, {"name": "Steak Power Bowl", "moods": ["Healthy"], "tags": ["bowl", "steak"]}, {"name": "Steak Quesadilla", "moods": ["Beefy", "Cheesy"], "tags": ["dairy_likely", "steak"]}, {"name": "Steak Quesarito", "moods": ["Beefy"], "tags": ["steak"]}, {"name": "Veggie Bowl", "moods": ["Veggie"], "tags": ["bowl", "meatless", "vegetarian"]}, {"name": "Veggie Mexican Pizza", "moods": ["Veggie"], "tags": ["meatless", "vegetarian"]}, {"name": "Veggie Power Bowl", "moods": ["Healthy"], "tags": ["bowl", "meatless", "vegetarian"]}, {"name": "Volcano Quesarito", "moods": ["Soft"], "tags": []}];
+
+const PREFS = [
+  {key:"chicken", label:"Prefer chicken", type:"boost", weight:10},
+  {key:"beef", label:"Prefer beef", type:"boost", weight:10},
+  {key:"steak", label:"Prefer steak", type:"boost", weight:10},
+  {key:"meatless", label:"Prefer meatless", type:"boost", weight:12},
+  {key:"burrito", label:"Burrito vibe", type:"boost", weight:7},
+  {key:"taco", label:"Taco vibe", type:"boost", weight:7},
+  {key:"bowl", label:"Bowl / balanced", type:"boost", weight:8},
+  {key:"sweet", label:"Sweet tooth", type:"boost", weight:10},
+  {key:"dairy_likely", label:"Avoid dairy-ish", type:"avoid", weight:999},
+  {key:"beans", label:"Avoid beans", type:"avoid", weight:999},
+  {key:"black_beans", label:"Avoid black beans", type:"avoid", weight:999},
+];
+
+const el = (id)=>document.getElementById(id);
+
+function buildMoodChips(){
+  const holder = el("moodChips");
+  holder.innerHTML = "";
+  for (const m of MOODS){
+    const lab = document.createElement("label");
+    lab.className = "chip";
+    lab.innerHTML = `<input type="checkbox" data-mood="${m}"/><span>${m}</span>`;
+    holder.appendChild(lab);
+  }
+}
+function buildPrefChips(){
+  const holder = el("prefChips");
+  holder.innerHTML = "";
+  for (const p of PREFS){
+    const lab = document.createElement("label");
+    lab.className = "chip";
+    lab.innerHTML = `<input type="checkbox" data-key="${p.key}" data-type="${p.type}"/><span>${p.label}</span>`;
+    holder.appendChild(lab);
+  }
+}
+function getSelectedMoods(){
+  return [...document.querySelectorAll('#moodChips input[type="checkbox"]')]
+    .filter(x=>x.checked).map(x=>x.dataset.mood);
+}
+function getSelectedPrefs(){
+  return [...document.querySelectorAll('#prefChips input[type="checkbox"]')]
+    .filter(x=>x.checked).map(x=>({key:x.dataset.key, type:x.dataset.type}));
+}
+function scoreItem(item, moodWeights, prefs, strictAvoid){
+  let score = 50;
+  let matchedMoods = [];
+  for (const [m,w] of Object.entries(moodWeights)){
+    if (item.moods.includes(m)){
+      score += w;
+      matchedMoods.push(m);
+    }
+  }
+  if (!matchedMoods.length) score -= 10;
+
+  const boosts = prefs.filter(p=>p.type==="boost").map(p=>p.key);
+  const avoids = prefs.filter(p=>p.type==="avoid").map(p=>p.key);
+
+  let matchedBoosts = [];
+  for (const b of boosts){
+    if (item.tags.includes(b)){
+      const wt = (PREFS.find(x=>x.key===b)?.weight ?? 6);
+      score += wt;
+      matchedBoosts.push(b);
+    }
+  }
+
+  let hitAvoids = [];
+  let excluded = false;
+  for (const a of avoids){
+    if (item.tags.includes(a)){
+      hitAvoids.push(a);
+      if (strictAvoid) excluded = true;
+      else score -= 35;
+    }
+  }
+  return {score: Math.round(score), matchedMoods, matchedBoosts, hitAvoids, excluded};
+}
+function recommend(fromQuiz=false){
+
+  // Chihuahua reacts
+  try {
+    dogAnimate("wiggle");
+    const extra = dogMoodSpecific(getSelectedMoods());
+    dogSay("recommend", extra);
+    sparkleBurst(6);
+  } catch(e) {}
+
+
+  const selectedMoods = getSelectedMoods();
+  const prefs = getSelectedPrefs();
+  const strictAvoid = el("strictAvoid").checked;
+  const q = el("search").value.trim().toLowerCase();
+
+  const moodWeights = {};
+  if (selectedMoods.length){
+    const per = Math.round(24 / Math.sqrt(selectedMoods.length));
+    for (const m of selectedMoods) moodWeights[m] = per;
+  }
+
+  let rows = [];
+  for (const item of ITEMS){
+    if (q){
+      const hay = (item.name + " " + item.tags.join(" ") + " " + item.moods.join(" ")).toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    const s = scoreItem(item, moodWeights, prefs, strictAvoid);
+    if (s.excluded) continue;
+    rows.push({...s, item});
+  }
+
+  rows.sort((a,b)=>b.score-a.score);
+  rows = rows.slice(0, 12);
+  render(rows, selectedMoods, prefs, q, strictAvoid, fromQuiz);
+}
+function render(rows, selectedMoods, prefs, q, strictAvoid, fromQuiz){
+  const holder = el("results");
+  holder.innerHTML = "";
+
+  el("meta").textContent =
+    `${rows.length} shown` +
+    (selectedMoods.length ? ` • moods: ${selectedMoods.join(", ")}` : ` • no moods selected`) +
+    (q ? ` • search: "${q}"` : "");
+
+  if (!rows.length){
+    holder.innerHTML = `<div class="tiny">No matches. Try fewer filters, or clear search.</div>`;
+    el("footer").textContent = "";
+    holder.classList.add("shake");
+    setTimeout(()=>holder.classList.remove("shake"), 350);
+    return;
+  }
+
+  for (const r of rows){
+    const div = document.createElement("div");
+    div.className = "item";
+    const moodPills = r.matchedMoods.map(m=>`<span class="pill">${m}</span>`).join("");
+    const tagPills = r.item.tags.slice(0, 8).map(t=>`<span class="pill">${t.replaceAll("_"," ")}</span>`).join("");
+
+    const whyLines = [];
+    if (r.matchedMoods.length) whyLines.push(`• Mood match: <strong>${r.matchedMoods.join(", ")}</strong>`);
+    if (r.matchedBoosts.length) whyLines.push(`• Preference hit: ${r.matchedBoosts.map(x=>x.replaceAll("_"," ")).join(", ")}`);
+    if (r.hitAvoids.length && !strictAvoid) whyLines.push(`• Contains avoided: <span style="color:var(--warn)">${r.hitAvoids.map(x=>x.replaceAll("_"," ")).join(", ")}</span>`);
+    if (!whyLines.length) whyLines.push("• Wildcard pick");
+
+    div.innerHTML = `
+      <div><span class="score">${r.score}</span><h3>${r.item.name}</h3></div>
+      <div class="meta">${r.item.moods.join(" • ")}</div>
+      <div class="why">${whyLines.join("<br>")}</div>
+      <div class="pills">${moodPills}${tagPills}</div>
+    `;
+    holder.appendChild(div);
+  }
+
+  const avoidSelected = prefs.filter(p=>p.type==="avoid").map(p=>p.key);
+  el("footer").innerHTML = avoidSelected.length
+    ? `<span style="color:${strictAvoid ? "var(--bad)" : "var(--warn)"};">
+        Avoid selected: ${avoidSelected.map(x=>x.replaceAll("_"," ")).join(", ")}${strictAvoid ? " (strict filter on)" : " (penalty only)"}
+      </span>`
+    : (fromQuiz ? "✨ Quiz results applied to your mood blend." : "");
+}
+
+// Surprise
+function surprise(){
+
+  try { dogAnimate("bounce"); dogSay("surprise"); sparkleBurst(10); } catch(e) {}
+
+
+  const boxes = [...document.querySelectorAll('#moodChips input[type="checkbox"]')];
+  boxes.forEach(b=>b.checked=false);
+  const k = 2 + Math.floor(Math.random()*3);
+  const shuffled = [...MOODS].sort(()=>Math.random()-0.5).slice(0,k);
+  for (const b of boxes) if (shuffled.includes(b.dataset.mood)) b.checked=true;
+  confetti(900);
+  recommend();
+}
+
+// Quiz maps to your mood columns
+const QUIZ = [
+  { title:"You walk into Taco Bell. What’s your vibe?", sub:"Be honest. This is a safe space.",
+    answers:[
+      {t:"CRONCH TIME", d:"I want a loud bite.", moods:{Crunchy:3}},
+      {t:"Soft & soothing", d:"I need gentle comfort.", moods:{Soft:3, Cheesy:1}},
+      {t:"Cheese is a hug", d:"Melted feelings.", moods:{Cheesy:3}},
+      {t:"I’m here for greens-ish", d:"Trying to be good…ish.", moods:{Healthy:3}},
+    ]
+  },
+  { title:"Pick a sidekick", sub:"Who’s coming with you?",
+    answers:[
+      {t:"A chicken that lifts", d:"Protein era.", moods:{Chickenie:3, Healthy:1}},
+      {t:"A beefy bestie", d:"Classic comfort.", moods:{Beefy:3, Crunchy:1}},
+      {t:"A bean philosopher", d:"Meatless, thoughtful.", moods:{Beanie:3, Veggie:1}},
+      {t:"A sweet goblin", d:"Dessert first.", moods:{Sweety:3}},
+    ]
+  },
+  { title:"How dramatic is your hunger?", sub:"Scale: ‘snack’ to ‘black hole.’",
+    answers:[
+      {t:"Just peckish", d:"I should eat…something.", moods:{Sidesie:2, Soft:1}},
+      {t:"Normal human hungry", d:"A meal would be nice.", moods:{Soft:2, Crunchy:1}},
+      {t:"RAVENOUS", d:"I’m going to see god.", moods:{Beefy:2, Cheesy:2}},
+      {t:"I demand a bowl era", d:"Balanced, but filling.", moods:{Healthy:2, Chickenie:1}},
+    ]
+  },
+  { title:"Your current emotional weather", sub:"Forecast for your soul:",
+    answers:[
+      {t:"Cozy", d:"Blanket burrito mode.", moods:{Soft:2, Cheesy:2}},
+      {t:"Chaotic", d:"Surprise me, universe.", moods:{Crunchy:2, Beefy:1, Sweety:1}},
+      {t:"Virtuous", d:"I will be healthy today.", moods:{Healthy:3}},
+      {t:"Plant-powered", d:"Meat? Not today.", moods:{Veggie:3, Beanie:1}},
+    ]
+  },
+  { title:"Choose your ‘treat yourself’ level", sub:"No judgment. Only nachos.",
+    answers:[
+      {t:"Tiny treat", d:"A little sparkle.", moods:{Sweety:2, Sidesie:1}},
+      {t:"Normal treat", d:"I deserve this.", moods:{Cheesy:2, Crunchy:1}},
+      {t:"Big treat", d:"Let’s get silly.", moods:{Cheesy:2, Beefy:2}},
+      {t:"Treat = health", d:"My body is my temple.", moods:{Healthy:2}},
+    ]
+  },
+];
+
+let quizIndex = 0;
+let quizPicks = Array(QUIZ.length).fill(null);
+
+function openQuiz(){
+
+  try { dogAnimate("bounce"); dogSay("quizStart"); sparkleBurst(8); } catch(e) {}
+
+ quizIndex=0; quizPicks = Array(QUIZ.length).fill(null); el("modal").style.display="flex"; renderQuiz(); }
+function closeQuiz(){ el("modal").style.display="none"; }
+
+function renderQuiz(){
+  const q = QUIZ[quizIndex];
+  el("qTitle").textContent = q.title;
+  el("qSub").textContent = q.sub;
+  el("progress").textContent = `Question ${quizIndex+1} / ${QUIZ.length}`;
+  el("backBtn").style.visibility = quizIndex===0 ? "hidden" : "visible";
+  el("nextBtn").textContent = (quizIndex===QUIZ.length-1) ? "Finish" : "Next";
+
+  const ans = el("answers");
+  ans.innerHTML = "";
+  q.answers.forEach((a, idx)=>{
+    const btn = document.createElement("button");
+    btn.className = "answer";
+    const picked = (quizPicks[quizIndex]===idx);
+    btn.style.outline = picked ? "2px solid rgba(168,85,247,.7)" : "none";
+    btn.innerHTML = `<strong>${a.t}</strong><span>${a.d}</span>`;
+    btn.addEventListener("click", ()=>{ quizPicks[quizIndex]=idx; renderQuiz(); });
+    ans.appendChild(btn);
+  });
+}
+
+function applyQuiz(){
+
+  try { dogAnimate("bounce"); dogSay("quizFinish"); sparkleBurst(12); } catch(e) {}
+
+
+  const boxes = [...document.querySelectorAll('#moodChips input[type="checkbox"]')];
+  boxes.forEach(b=>b.checked=false);
+
+  const weights = {};
+  quizPicks.forEach((pick, qi)=>{
+    if (pick===null) return;
+    const moods = QUIZ[qi].answers[pick].moods;
+    for (const [m,w] of Object.entries(moods)){
+      weights[m] = (weights[m]||0) + w;
+    }
+  });
+
+  const top = Object.entries(weights).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0]);
+  for (const b of boxes) if (top.includes(b.dataset.mood)) b.checked=true;
+
+  closeQuiz();
+  confetti(1200);
+  recommend(true);
+}
+
+function nextQuiz(){
+  if (quizPicks[quizIndex]===null){
+    const m = el("modal").querySelector(".modal");
+    m.classList.add("shake");
+    setTimeout(()=>m.classList.remove("shake"), 350);
+    return;
+  }
+  if (quizIndex < QUIZ.length-1){ quizIndex++; renderQuiz(); }
+  else { applyQuiz(); }
+}
+function backQuiz(){ quizIndex = Math.max(0, quizIndex-1); renderQuiz(); }
+
+// Confetti
+function confetti(durationMs=800){
+  const canvas = el("confetti");
+  const ctx = canvas.getContext("2d");
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  canvas.style.display = "block";
+
+  const pieces = Array.from({length: 120}, ()=>({
+    x: Math.random()*canvas.width,
+    y: -20 - Math.random()*canvas.height*0.2,
+    r: 2 + Math.random()*4,
+    vy: 2 + Math.random()*5,
+    vx: -2 + Math.random()*4,
+    rot: Math.random()*Math.PI,
+    vr: -0.1 + Math.random()*0.2
+  }));
+
+  const start = performance.now();
+  function tick(t){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for (const p of pieces){
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      ctx.save();
+      ctx.translate(p.x,p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = `hsla(${Math.floor((p.x/canvas.width)*360)}, 90%, 70%, .9)`;
+      ctx.fillRect(-p.r, -p.r, p.r*2.2, p.r*1.2);
+      ctx.restore();
+    }
+    if (t - start < durationMs){ requestAnimationFrame(tick); }
+    else { canvas.style.display = "none"; }
+  }
+  requestAnimationFrame(tick);
+}
+
+
+// 🐕 Bubbly Assistant Chihuahua
+const dogEl = document.getElementById("dog");
+const speechEl = document.getElementById("speech");
+
+function dogAnimate(kind="wiggle"){
+  dogEl.classList.remove("dog-wiggle","dog-bounce");
+  void dogEl.offsetWidth;
+  dogEl.classList.add(kind==="bounce" ? "dog-bounce" : "dog-wiggle");
+}
+
+function sparkleBurst(n=7){
+  const baseX = window.innerWidth - 62;
+  const baseY = window.innerHeight - 62;
+  for(let i=0;i<n;i++){
+    const s = document.createElement("div");
+    s.className = "sparkle";
+    const dx = (-60 + Math.random()*50) + "px";
+    const dy = (-40 + Math.random()*60) + "px";
+    s.style.left = baseX + "px";
+    s.style.top = baseY + "px";
+    s.style.setProperty("--dx", dx);
+    s.style.setProperty("--dy", dy);
+    s.style.background = `hsla(${Math.floor(Math.random()*360)}, 90%, 70%, .95)`;
+    document.body.appendChild(s);
+    setTimeout(()=>s.remove(), 700);
+  }
+}
+
+const DOG_LINES = {
+  idle: [
+    "Hi!! Pick a mood and I’ll help 🌮✨",
+    "Ready when you are!",
+    "Mood blend time!!",
+  ],
+  recommend: [
+    "Ooooh yum!! Here are my best picks 😄",
+    "Okay okay okay—these look SO good!",
+    "Taste destiny detected ✨",
+    "I did the math. It’s delicious. 😋",
+  ],
+  surprise: [
+    "Surprise combo!! You’re going to love this ✨",
+    "I picked something fun!!",
+    "Wheeee—mood roulette! 🎲",
+  ],
+  quizStart: [
+    "Quiz time!! I’m so excited 😄",
+    "Omg yes—let’s find your taco vibe!",
+  ],
+  quizFinish: [
+    "AHH we did it!! Your taco destiny awaits 🌮✨",
+    "Your results are IN!! I’m proud of you 😄",
+  ],
+  moodPick: [
+    "Cute mood choice!!",
+    "Yesss that vibe!",
+    "That’s a great flavor mood!",
+  ],
+  tap: [
+    "Tap again if you want another idea!",
+    "I can do this all day 😄",
+    "Okay!! One more happy pick coming up!",
+  ]
+};
+
+function dogSay(type="recommend", extra=null, ms=2200){
+  const arr = DOG_LINES[type] || DOG_LINES.recommend;
+  let line = arr[Math.floor(Math.random()*arr.length)];
+  if (extra) line = `${extra} ${line}`;
+  speechEl.textContent = line;
+  speechEl.classList.add("show");
+  setTimeout(()=>speechEl.classList.remove("show"), ms);
+}
+
+function dogMoodSpecific(selectedMoods){
+  // Special lines for signature moods if they exist
+  const m = new Set(selectedMoods || []);
+  if (m.has("Cheesy")) return "CHEESE ALERT 🧀✨";
+  if (m.has("Crunchy")) return "CRONCH CRONCH 😄";
+  if (m.has("Healthy")) return "Healthy AND tasty? Iconic ✨";
+  if (m.has("Sweety")) return "Sweet tooth buddies!! 🍬";
+  if (m.size >= 3) return "Fancy mood blend!!";
+  return null;
+}
+
+// Tap the Chihuahua = recommend + happy reaction
+if (dogEl){
+  dogEl.addEventListener("click", ()=>{
+    dogAnimate("bounce");
+    sparkleBurst(8);
+    // If no moods selected, choose 2 random ones (gentle assist)
+    const current = getSelectedMoods();
+    if (!current.length){
+      const boxes = [...document.querySelectorAll('#moodChips input[type="checkbox"]')];
+      boxes.forEach(b=>b.checked=false);
+      const k = 2;
+      const shuffled = [...MOODS].sort(()=>Math.random()-0.5).slice(0,k);
+      for (const b of boxes) if (shuffled.includes(b.dataset.mood)) b.checked=true;
+    }
+    dogSay("tap", dogMoodSpecific(getSelectedMoods()));
+    recommend();
+  });
+}
+
+// Wire up
+buildMoodChips();
+
+// Chihuahua cheers on mood selection changes
+[...document.querySelectorAll('#moodChips input[type="checkbox"]')].forEach(b=>{
+  b.addEventListener("change", ()=>{
+    try {
+      dogAnimate("wiggle");
+      dogSay("moodPick", dogMoodSpecific(getSelectedMoods()), 1600);
+    } catch(e) {}
+  });
+});
+
+buildPrefChips();
+el("moodCount").textContent = MOODS.length;
+el("itemCount").textContent = ITEMS.length;
+
+el("recommendBtn").addEventListener("click", ()=>recommend());
+el("clearBtn").addEventListener("click", ()=>{
+  [...document.querySelectorAll('#moodChips input[type="checkbox"]')].forEach(b=>b.checked=false);
+  [...document.querySelectorAll('#prefChips input[type="checkbox"]')].forEach(b=>b.checked=false);
+  el("search").value="";
+  el("strictAvoid").checked=false;
+  recommend();
+});
+el("surpriseBtn").addEventListener("click", surprise);
+
+el("quizBtn").addEventListener("click", openQuiz);
+el("closeModal").addEventListener("click", closeQuiz);
+el("nextBtn").addEventListener("click", nextQuiz);
+el("backBtn").addEventListener("click", backQuiz);
+el("modal").addEventListener("click", (e)=>{ if(e.target===el("modal")) closeQuiz(); });
+
+window.addEventListener("resize", ()=>{ const c=el("confetti"); if(c.style.display==="block"){ c.width=innerWidth; c.height=innerHeight; } });
+
+recommend();
+</script>
+
+<div id="speech" aria-live="polite"></div>
+
+<div id="dog" title="Tap me for a happy suggestion!">
+  <div class="hitbox" aria-hidden="true"></div>
+  <svg viewBox="0 0 120 120" aria-hidden="true">
+    <!-- body -->
+    <ellipse cx="60" cy="74" rx="36" ry="26" fill="#c69258"/>
+    <!-- head -->
+    <circle cx="60" cy="52" r="26" fill="#d8a46b"/>
+    <!-- ears -->
+    <polygon class="dog-ear" points="34,44 18,22 30,62" fill="#d8a46b"/>
+    <polygon class="dog-ear" style="transform-origin: 82% 25%; animation-delay: .4s" points="86,44 102,22 90,62" fill="#d8a46b"/>
+    <!-- eyes -->
+    <g class="dog-blink">
+      <circle cx="49" cy="48" r="4" fill="#111"/>
+      <circle cx="71" cy="48" r="4" fill="#111"/>
+    </g>
+    <!-- nose -->
+    <ellipse cx="60" cy="60" rx="6" ry="4" fill="#111"/>
+    <!-- mouth -->
+    <path d="M54 66 Q60 70 66 66" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/>
+    <!-- tiny tongue -->
+    <path d="M58 68 Q60 74 62 68" fill="none" stroke="#fb7185" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+</div>
+
+</body>
+</html>
